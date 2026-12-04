@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>世界地形マスター（クイズ＋辞書＋要復習）</title>
+<style>
+  :root {
+    --primary: #0284c7;
+    --primary-dark: #0369a1;
+    --primary-light: #e0f2fe;
+    --star: #f59e0b;
+    --star-bg: #fef3c7;
+    --bg: #f0f9ff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --card: #ffffff;
+    --border: #e2e8f0;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 12px;
+    display: flex;
+    justify-content: center;
+  }
+  .app-container {
+    background: var(--card);
+    border-radius: 20px;
+    box-shadow: 0 6px 20px rgba(2, 132, 199, 0.14);
+    width: 100%;
+    max-width: 460px;
+    padding: 18px;
+    box-sizing: border-box;
+  }
+  .app-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--primary-dark);
+    text-align: center;
+    margin: 0 0 12px 0;
+  }
+
+  /* メインモード切替（クイズ / 辞書） */
+  .mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #e2e8f0;
+    padding: 4px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    gap: 4px;
+  }
+  .mode-btn {
+    border: none;
+    background: transparent;
+    padding: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 9px;
+    cursor: pointer;
+    color: #475569;
+    transition: all 0.2s;
+  }
+  .mode-btn.active {
+    background: #fff;
+    color: var(--primary-dark);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+
+  /* ジャンル選択タブ */
+  .tabs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab-btn {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    font-weight: bold;
+    border: 1.5px solid #bae6fd;
+    background: #fff;
+    color: var(--primary-dark);
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-btn.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .tab-btn.review-tab {
+    border-color: #fcd34d;
+    color: #b45309;
+    background: #fffbeb;
+  }
+  .tab-btn.review-tab.active {
+    background: var(--star);
+    border-color: var(--star);
+    color: #fff;
+  }
+
+  /* 地図エリア（共通） */
+  .map-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 1;
+    background: #bae6fd;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1.5px solid #7dd3fc;
+    margin-bottom: 12px;
+  }
+  .map-box svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .pin-marker {
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes pulseRing {
+    0% { r: 4; opacity: 0.9; }
+    100% { r: 14; opacity: 0; }
+  }
+  .pin-pulse {
+    animation: pulseRing 1.6s infinite;
+  }
+  .map-caption {
+    position: absolute;
+    bottom: 6px;
+    left: 8px;
+    background: rgba(15, 23, 42, 0.74);
+    color: #fff;
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+
+  /* 進捗バー */
+  .progress-wrap {
+    margin-bottom: 12px;
+  }
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #475569;
+    margin-bottom: 4px;
+  }
+  .progress-bar {
+    height: 7px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: #0ea5e9;
+    width: 0%;
+    transition: width 0.3s;
+  }
+
+  /* 問題エリア */
+  .question-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .q-meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .tag {
+    display: inline-block;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    font-size: 11px;
+    font-weight: bold;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+  .star-btn {
+    border: 1.5px solid #cbd5e1;
+    background: #fff;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: bold;
+    padding: 3px 9px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .star-btn.active {
+    background: var(--star-bg);
+    border-color: var(--star);
+    color: #b45309;
+  }
+  .question-text {
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.5;
+  }
+  .hint-btn {
+    margin-top: 8px;
+    background: none;
+    border: 1px dashed #94a3b8;
+    color: #475569;
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .hint-text {
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: #b45309;
+    background: #fef3c7;
+    padding: 7px 10px;
+    border-radius: 8px;
+    display: none;
+  }
+
+  /* 選択肢 */
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .option-btn {
+    background: #fff;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 14.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .option-btn:active { transform: scale(0.98); }
+  .option-btn.correct {
+    background: #dcfce7;
+    border-color: #22c55e;
+    color: #14532d;
+    font-weight: bold;
+  }
+  .option-btn.wrong {
+    background: #fee2e2;
+    border-color: #ef4444;
+    color: #7f1d1d;
+  }
+
+  /* 解説 */
+  .explanation {
+    margin-top: 14px;
+    padding: 13px;
+    background: #f1f5f9;
+    border-left: 4px solid var(--primary);
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    display: none;
+  }
+  .next-btn {
+    margin-top: 14px;
+    width: 100%;
+    padding: 13px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    display: none;
+  }
+  .secondary-btn {
+    margin-top: 8px;
+    width: 100%;
+    padding: 11px;
+    background: #fff;
+    color: var(--primary-dark);
+    border: 1.5px solid var(--primary);
+    border-radius: 12px;
+    font-size: 13.5px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .result-screen {
+    text-align: center;
+    padding: 20px 0;
+    display: none;
+  }
+  .empty-state {
+    text-align: center;
+    padding: 22px 12px;
+    color: var(--muted);
+    font-size: 13px;
+    background: #f8fafc;
+    border-radius: 12px;
+    border: 1px dashed #cbd5e1;
+  }
+
+  /* 辞書モード用スタイル */
+  .search-wrap {
+    margin-bottom: 10px;
+  }
+  .search-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    font-size: 14px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    outline: none;
+    background: #f8fafc;
+  }
+  .search-input:focus {
+    border-color: var(--primary);
+    background: #fff;
+  }
+  .dict-count {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .dict-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .dict-card {
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 13px;
+    background: #fff;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .dict-card.selected {
+    border-color: var(--primary);
+    background: #f0f9ff;
+  }
+  .dict-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .dict-name {
+    font-size: 15px;
+    font-weight: bold;
+    color: var(--text);
+  }
+  .dict-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dict-loc {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .dict-detail {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #cbd5e1;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #334155;
+    display: none;
+  }
+  .dict-card.selected .dict-detail {
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="app-title">🗺️ 世界地形マスター</div>
+
+  <!-- メインモード切替 -->
+  <div class="mode-switch">
+    <button class="mode-btn active" id="mode-quiz-btn" onclick="switchMode('quiz')">📝 クイズで覚える</button>
+    <button class="mode-btn" id="mode-dict-btn" onclick="switchMode('dict')">📖 地形辞書で調べる</button>
+  </div>
+
+  <!-- ジャンル選択タブ -->
+  <div class="tabs" id="category-tabs">
+    <button class="tab-btn active" data-cat="all" onclick="filterCategory('all', this)">すべて</button>
+    <button class="tab-btn" data-cat="strait" onclick="filterCategory('strait', this)">海峡・運河</button>
+    <button class="tab-btn" data-cat="sea" onclick="filterCategory('sea', this)">海・湾</button>
+    <button class="tab-btn" data-cat="peninsula" onclick="filterCategory('peninsula', this)">半島・島</button>
+    <button class="tab-btn" data-cat="mountain" onclick="filterCategory('mountain', this)">山脈</button>
+    <button class="tab-btn" data-cat="desert" onclick="filterCategory('desert', this)">砂漠</button>
+    <button class="tab-btn" data-cat="river" onclick="filterCategory('river', this)">河川</button>
+    <button class="tab-btn review-tab" data-cat="review" id="review-tab-btn" onclick="filterCategory('review', this)">★ 要復習 (0)</button>
+  </div>
+
+  <!-- 共通：世界地図 -->
+  <div class="map-box">
+    <svg id="world-map" viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg">
+      <line x1="0" y1="200" x2="800" y2="200" stroke="#7dd3fc" stroke-width="1" stroke-dasharray="4,4"/>
+      <line x1="400" y1="0" x2="400" y2="400" stroke="#7dd3fc" stroke-width="1" stroke-dasharray="4,4"/>
+
+      <!-- 北アメリカ -->
+      <path d="M 75 55 L 235 45 L 270 95 L 220 155 L 185 185 L 150 175 L 110 120 Z" fill="#86efac" stroke="#4ade80" stroke-width="1.2"/>
+      <!-- 中米・カリブ -->
+      <path d="M 150 175 L 185 185 L 210 215 L 195 222 L 165 195 Z" fill="#86efac" stroke="#4ade80" stroke-width="1"/>
+      <!-- 南アメリカ -->
+      <path d="M 205 222 L 265 225 L 305 265 L 285 335 L 245 385 L 230 375 L 242 310 L 205 260 Z" fill="#86efac" stroke="#4ade80" stroke-width="1.2"/>
+      <!-- グリーンランド -->
+      <path d="M 255 18 L 345 15 L 325 65 L 268 62 Z" fill="#dcfce7" stroke="#86efac" stroke-width="1"/>
+      <!-- ヨーロッパ -->
+      <path d="M 370 65 L 455 52 L 475 95 L 445 128 L 385 130 L 365 105 Z" fill="#86efac" stroke="#4ade80" stroke-width="1.2"/>
+      <!-- アフリカ -->
+      <path d="M 368 142 L 445 142 L 485 185 L 472 275 L 435 325 L 412 320 L 405 240 L 355 205 L 352 168 Z" fill="#86efac" stroke="#4ade80" stroke-width="1.2"/>
+      <!-- アジア -->
+      <path d="M 475 52 L 690 48 L 735 95 L 705 165 L 655 215 L 615 245 L 585 210 L 545 225 L 515 185 L 475 155 L 455 125 Z" fill="#86efac" stroke="#4ade80" stroke-width="1.2"/>
+      <!-- オーストラリア -->
+      <path d="M 625 268 L 712 268 L 722 325 L 665 342 L 622 315 Z" fill="#86efac" stroke="#4ade80" stroke-width="1.2"/>
+
+      <g id="pin-group" class="pin-marker" transform="translate(508, 172)">
+        <circle class="pin-pulse" cx="0" cy="0" r="6" fill="none" stroke="#ef4444" stroke-width="2.5"/>
+        <circle cx="0" cy="0" r="6" fill="#ef4444" stroke="#ffffff" stroke-width="2"/>
+        <text id="pin-label" x="0" y="-12" text-anchor="middle" font-size="11" font-weight="bold" fill="#7f1d1d" stroke="#ffffff" stroke-width="3" paint-order="stroke">位置</text>
+      </g>
+    </svg>
+    <div class="map-caption" id="map-caption">赤ピン：対象地形の位置（目安）</div>
+  </div>
+
+  <!-- クイズモード -->
+  <div id="quiz-mode">
+    <div id="quiz-area">
+      <div class="progress-wrap">
+        <div class="progress-info">
+          <span id="q-count">問題 1 / 18</span>
+          <span id="score-badge">正解数: 0</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      </div>
+
+      <div class="question-box">
+        <div class="q-meta-row">
+          <span class="tag" id="q-tag">海峡・運河</span>
+          <button type="button" class="star-btn" id="quiz-star-btn" onclick="toggleReviewFromQuiz()">☆ 要復習</button>
+        </div>
+        <div class="question-text" id="q-text">問題文</div>
+        <button type="button" class="hint-btn" id="hint-btn" onclick="showHint()">💡 位置・特徴のヒントを見る</button>
+        <div class="hint-text" id="hint-text"></div>
+      </div>
+
+      <div class="options" id="options-box"></div>
+      <div class="explanation" id="exp-box"></div>
+      <button type="button" class="next-btn" id="next-btn" onclick="nextQ()">次の問題へ ➔</button>
+    </div>
+
+    <div id="quiz-empty" class="empty-state" style="display:none;">
+      <p style="margin:0 0 10px 0;">現在「★ 要復習」に登録されている地形はありません。</p>
+      <p style="margin:0 0 12px 0; font-size:12px;">クイズや辞書の「☆ 要復習」ボタンを押すと、ここに集めて復習できます。</p>
+      <button type="button" class="secondary-btn" onclick="filterCategory('all', document.querySelector('.tab-btn[data-cat=\"all\"]'))">すべての問題に戻る</button>
+    </div>
+
+    <div class="result-screen" id="result-area">
+      <h3>🎉 お疲れさまでした！</h3>
+      <p style="font-size: 24px; font-weight: bold; color: #0284c7;" id="final-score"></p>
+      <p id="final-msg" style="font-size: 14px; color: #475569;"></p>
+      <button type="button" class="next-btn" style="display:block;" onclick="resetQuiz()">もう一度挑戦する</button>
+      <button type="button" class="secondary-btn" id="result-review-btn" style="display:none;" onclick="filterCategory('review', document.getElementById('review-tab-btn'))">★ 要復習リストを復習する</button>
+    </div>
+  </div>
+
+  <!-- 辞書モード -->
+  <div id="dict-mode" style="display:none;">
+    <div class="search-wrap">
+      <input type="text" class="search-input" id="dict-search" placeholder="🔍 地形名・国・特徴で検索（例：原油、砂漠、川）" oninput="renderDict()">
+    </div>
+    <div class="dict-count" id="dict-count">全 18 件</div>
+    <div class="dict-list" id="dict-list"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "world_geo_review_ids_v1";
+
+function loadReviewIds() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveReviewIds(ids) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+  } catch (e) {
+    // ストレージ制限時はメモリ上のみで動作
+  }
+}
+
+let reviewIds = loadReviewIds();
+
+function isReviewed(id) {
+  return reviewIds.includes(id);
+}
+
+function updateReviewBadge() {
+  const btn = document.getElementById("review-tab-btn");
+  if (btn) {
+    btn.textContent = `★ 要復習 (${reviewIds.length})`;
+  }
+}
+
+function toggleReview(id) {
+  if (isReviewed(id)) {
+    reviewIds = reviewIds.filter(item => item !== id);
+  } else {
+    reviewIds = [...reviewIds, id];
+  }
+  saveReviewIds(reviewIds);
+  updateReviewBadge();
+}
+
+function lonLatToXY(lon, lat) {
+  const x = ((lon + 180) / 360) * 800;
+  const y = ((90 - lat) / 180) * 400;
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+const allData = [
+  {
+    id: "hormuz",
+    name: "ホルムズ海峡",
+    type: "strait",
+    tag: "海峡・運河",
+    lon: 56.3, lat: 26.5, label: "中東・ペルシャ湾付近",
+    region: "中東（イラン／オマーン・UAE）",
+    q: "ペルシャ湾とオマーン湾を結び、世界の原油輸送の重要な要衝となっている海峡はどこ？",
+    hint: "北岸はイラン、南岸はオマーン（ムサンダム半島）とUAEに挟まれています。",
+    options: ["バブ・エル・マンデブ海峡", "ホルムズ海峡", "マラッカ海峡", "ボスポラス海峡"],
+    ans: 1,
+    exp: "中東の産油国から原油を運ぶタンカーが通る最重要チョークポイントです。最も狭い部分の幅は約33kmです。"
+  },
+  {
+    id: "malacca",
+    name: "マラッカ海峡",
+    type: "strait",
+    tag: "海峡・運河",
+    lon: 101.5, lat: 2.5, label: "東南アジア付近",
+    region: "東南アジア（マレー半島／スマトラ島）",
+    q: "マレー半島とスマトラ島の間にあり、インド洋と南シナ海（太平洋）を結ぶ海上交通の要衝は？",
+    hint: "南端には中継貿易港として栄えるシンガポールがあります。",
+    options: ["スンダ海峡", "ロンボク海峡", "マラッカ海峡", "台湾海峡"],
+    ans: 2,
+    exp: "東アジアと中東・ヨーロッパを結ぶ最短ルートで、年間約10万隻の船舶が航行する世界有数の過密海域です。"
+  },
+  {
+    id: "gibraltar",
+    name: "ジブラルタル海峡",
+    type: "strait",
+    tag: "海峡・運河",
+    lon: -5.5, lat: 36.0, label: "地中海入口付近",
+    region: "南欧・北アフリカ（スペイン／モロッコ）",
+    q: "イベリア半島（スペイン）とアフリカ大陸（モロッコ）の間にあり、大西洋と地中海をつなぐ海峡は？",
+    hint: "最も狭い部分は約14kmで、地中海の出入り口を押さえています。",
+    options: ["ジブラルタル海峡", "ドーバー海峡", "メッシーナ海峡", "ダーダネルス海峡"],
+    ans: 0,
+    exp: "大西洋と地中海を結ぶ戦略・交通の要衝です。北岸のジブラルタルはイギリス領です。"
+  },
+  {
+    id: "red-sea",
+    name: "紅海",
+    type: "sea",
+    tag: "海・湾",
+    lon: 38.5, lat: 20.0, label: "アラビア半島西側",
+    region: "中東・北アフリカ（アラビア半島／アフリカ）",
+    q: "アラビア半島とアフリカ大陸に挟まれ、北端はスエズ運河、南端はバブ・エル・マンデブ海峡につながる細長い海は？",
+    hint: "エジプトやサウジアラビアに囲まれ、スエズ運河を通じて地中海とつながります。",
+    options: ["ペルシャ湾", "紅海", "死海", "カスピ海"],
+    ans: 1,
+    exp: "スエズ運河と合わせてヨーロッパとアジアを結ぶ大動脈の一部です。塩分濃度や海水温が高いことでも知られます。"
+  },
+  {
+    id: "baltic-sea",
+    name: "バルト海",
+    type: "sea",
+    tag: "海・湾",
+    lon: 20.0, lat: 58.5, label: "北欧・バルト地域",
+    region: "北欧・東欧（スウェーデン／フィンランド／バルト三国）",
+    q: "スウェーデン、フィンランド、バルト三国、ポーランド、ドイツなどに囲まれた、塩分濃度が非常に低い内海は？",
+    hint: "河川からの淡水流入が多く、外洋とのつながりが狭いため塩分が低くなります。",
+    options: ["北海", "バルト海", "バレンツ海", "アドリア海"],
+    ans: 1,
+    exp: "淡水流入が多く海水が混ざりにくいため、世界でも特に塩分濃度が低い海の一つです。"
+  },
+  {
+    id: "caspian-sea",
+    name: "カスピ海",
+    type: "sea",
+    tag: "海・湾",
+    lon: 51.0, lat: 41.5, label: "ユーラシア内陸",
+    region: "中央アジア・コーカサス（ロシア／カザフスタン／イラン等）",
+    q: "世界で最も面積が大きい「湖」でありながら、塩湖で広大なため「海」の名がついている水域は？",
+    hint: "ロシア、カザフスタン、トルクメニスタン、イラン、アゼルバイジャンの5カ国に囲まれています。",
+    options: ["アラル海", "カスピ海", "黒海", "死海"],
+    ans: 1,
+    exp: "面積は約37.4万㎢で世界最大の湖です。海底油田・天然ガスやキャビア（チョウザメ）で知られます。"
+  },
+  {
+    id: "scandinavia",
+    name: "スカンディナビア半島",
+    type: "peninsula",
+    tag: "半島・島",
+    lon: 15.0, lat: 63.0, label: "北欧北部",
+    region: "北欧（ノルウェー／スウェーデン）",
+    q: "スウェーデンとノルウェーが位置する、ヨーロッパ最大の半島は？",
+    hint: "西岸には氷河によって削られたフィヨルドが発達しています。",
+    options: ["ユトランド半島", "スカンディナビア半島", "コラ半島", "イベリア半島"],
+    ans: 1,
+    exp: "全長約1,850kmに及ぶヨーロッパ最大の半島です。南のデンマーク本土はユトランド半島です。"
+  },
+  {
+    id: "crimea",
+    name: "クリミア半島",
+    type: "peninsula",
+    tag: "半島・島",
+    lon: 34.4, lat: 45.2, label: "黒海北岸",
+    region: "東欧（黒海北岸）",
+    q: "黒海とアゾフ海に囲まれ、ウクライナ南部に突き出た戦略的要衝の半島は？",
+    hint: "黒海の制海権を握る上で極めて重要な位置にあります。",
+    options: ["バルカン半島", "クリミア半島", "アナトリア半島", "シナイ半島"],
+    ans: 1,
+    exp: "黒海北岸に突き出た半島で、歴史的・地政学的に重要な要衝です。"
+  },
+  {
+    id: "sri-lanka",
+    name: "スリランカ島",
+    type: "peninsula",
+    tag: "半島・島",
+    lon: 80.7, lat: 7.8, label: "南アジア・インド洋",
+    region: "南アジア（インド南東沖）",
+    q: "インドの南東に浮かぶ「インド洋の真珠」と呼ばれる島国（旧セイロン島）は？",
+    hint: "モンスーン（季節風）の影響を受け、紅茶の生産が盛んです。",
+    options: ["マダガスカル島", "スリランカ島", "スマトラ島", "ジャワ島"],
+    ans: 1,
+    exp: "インド半島の南東に位置する島国で、セイロンティーなどの茶栽培が有名です。"
+  },
+  {
+    id: "himalayas",
+    name: "ヒマラヤ山脈",
+    type: "mountain",
+    tag: "山脈",
+    lon: 86.9, lat: 28.0, label: "アジア・ヒマラヤ地域",
+    region: "南アジア・東アジア（ネパール／インド／中国等）",
+    q: "ユーラシアプレートとインド・オーストラリアプレートの衝突によって隆起した、世界最高峰のエベレストを含む大山脈は？",
+    hint: "チベット高原の南縁を東西に走り、世界の屋根とも呼ばれます。",
+    options: ["アルプス山脈", "ヒマラヤ山脈", "ロッキー山脈", "ドラケンスバーグ山脈"],
+    ans: 1,
+    exp: "プレート同士の衝突で形成された新期造山帯の山脈で、8,000m級の峰々が連なります。"
+  },
+  {
+    id: "andes",
+    name: "アンデス山脈",
+    type: "mountain",
+    tag: "山脈",
+    lon: -70.5, lat: -22.0, label: "南米西岸",
+    region: "南アメリカ（チリ／ペルー／ボリビア等）",
+    q: "南アメリカ大陸の西海岸に沿って南北に約7,000kmにわたって連なる、世界最長の山脈は？",
+    hint: "ナスカプレートが南アメリカプレートの下に沈み込むことで形成されました。",
+    options: ["アパラチア山脈", "アンデス山脈", "コーカサス山脈", "ピレネー山脈"],
+    ans: 1,
+    exp: "南米大陸西岸を南北に走る大山脈で、標高の高い高原（アルティプラーノなど）や銅・銀などの鉱産資源でも知られます。"
+  },
+  {
+    id: "urals",
+    name: "ウラル山脈",
+    type: "mountain",
+    tag: "山脈",
+    lon: 59.0, lat: 60.0, label: "ロシア西部",
+    region: "東欧・北アジア（ロシア）",
+    q: "ヨーロッパとアジアの境界の一つとされる、ロシアを南北に走る古期造山帯の山脈は？",
+    hint: "長い年月をかけて侵食されたなだらかな山容が特徴です。",
+    options: ["ウラル山脈", "アルタイ山脈", "カルパティア山脈", "アトラス山脈"],
+    ans: 0,
+    exp: "古期造山帯に属する山脈で、ヨーロッパとアジアの地理的境界線の一つとしてよく扱われます。"
+  },
+  {
+    id: "sahara",
+    name: "サハラ砂漠",
+    type: "desert",
+    tag: "砂漠",
+    lon: 15.0, lat: 24.0, label: "北アフリカ",
+    region: "北アフリカ（エジプト／アルジェリア／リビア等）",
+    q: "北アフリカの大部分を占め、面積約900万㎢に及ぶ世界最大の熱帯砂漠は？",
+    hint: "北回帰線付近の亜熱帯高圧帯の影響下にあり、大西洋から紅海付近まで広がります。",
+    options: ["ゴビ砂漠", "サハラ砂漠", "アタカマ砂漠", "カラハリ砂漠"],
+    ans: 1,
+    exp: "北アフリカに広がる世界最大の砂漠です。砂丘（エルグ）や岩場（ハマダ）など多様な景観が見られます。"
+  },
+  {
+    id: "gobi",
+    name: "ゴビ砂漠",
+    type: "desert",
+    tag: "砂漠",
+    lon: 103.0, lat: 42.5, label: "東アジア・内陸",
+    region: "東アジア・中央アジア（モンゴル／中国北部）",
+    q: "モンゴル南部から中国北部にかけて広がる、海から遠く乾
